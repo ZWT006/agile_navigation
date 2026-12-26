@@ -1,0 +1,22 @@
+<launch>
+  <!-- Authors' corridor map and planner settings, without RViz. The frame is the map centre, as in the authors' launch files. -->
+  <arg name="vref" default="1.5"/>
+  <arg name="wref" default="1.0"/>
+  <arg name="planner" default="swift_planner.launch"/>
+  <node pkg="grid_path_searcher" name="image_map" type="image_map" output="screen">
+    <remap from="~odom" to="/ground_truth/state"/>
+    <param name="map/local_w" value="6.5"/>
+    <param name="map/resolution" value="0.05"/>
+    <param name="map/erode_switch" value="false"/>
+    <param name="sensing/rate" value="10"/>
+    <param name="image_address" value="$(find grid_path_searcher)/map/fake_corridor.png"/>
+  </node>
+  <!-- corridor_swift_planner.launch: authors' corridor settings (Dec. 2023, deleted later); swift_planner.launch: release -->
+  <include file="$(find fast_navigation)/launch/$(arg planner)">
+    <arg name="vel_factor" value="$(arg vref)"/>
+    <arg name="ome_factor" value="$(arg wref)"/>
+    <arg name="map_size_x" value="80.0"/>
+    <arg name="map_size_y" value="20.0"/>
+    <arg name="local_width" value="6.5"/>
+  </include>
+</launch>

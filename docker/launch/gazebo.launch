@@ -1,0 +1,42 @@
+<launch>
+  <!-- Steps 1, 2 and 6 to 8 of the README without windows: Gazebo, legged_control, corridor map, planner. -->
+  <arg name="world"/>
+  <arg name="vref" default="1.5"/>
+  <arg name="wref" default="1.0"/>
+  <arg name="x"/>
+  <arg name="y"/>
+  <arg name="yaw"/>
+  <arg name="planner" default="swift_planner.launch"/>
+  <arg name="controller" default="legged_controller"/>
+  <arg name="description" value="$(find legged_unitree_description)/urdf/robot.xacro"/>
+  <arg name="config" value="$(find legged_controllers)/config"/>
+
+  <param name="legged_robot_description" command="$(find xacro)/xacro $(arg description) robot_type:=a1 Devices_switch:=true"/>
+  <node name="generate_urdf" pkg="legged_common" type="generate_urdf.sh" output="screen" args="$(arg description) a1"/>
+  <rosparam file="$(find legged_gazebo)/config/default.yaml" command="load"/>
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name" value="$(arg world)"/>
+    <arg name="gui" value="false"/>
+    <arg name="headless" value="true"/>
+    <arg name="use_sim_time" value="true"/>
+  </include>
+  <node name="spawn_urdf" pkg="gazebo_ros" type="spawn_model" output="screen"
+        args="-z 0.45 -x $(arg x) -y $(arg y) -Y $(arg yaw) -param legged_robot_description -urdf -model a1"/>
+
+  <param name="urdfFile" value="/tmp/legged_control/a1.urdf"/>
+  <param name="taskFile" value="$(arg config)/a1/task.info"/>
+  <param name="referenceFile" value="$(arg config)/a1/reference.info"/>
+  <param name="gaitCommandFile" value="$(arg config)/a1/gait.info"/>
+  <param name="lowStatePub" value="false"/>
+  <param name="addPenality" value="false"/>
+  <rosparam file="$(arg config)/controllers.yaml" command="load"/>
+  <node name="controller_loader" pkg="controller_manager" type="controller_manager" output="screen"
+        args="load controllers/joint_state_controller controllers/$(arg controller)"/>
+  <node pkg="legged_controllers" type="legged_target_trajectories_publisher" name="legged_robot_target" output="log"/>
+
+  <include file="$(dirname)/corridor.launch">
+    <arg name="vref" value="$(arg vref)"/>
+    <arg name="wref" value="$(arg wref)"/>
+    <arg name="planner" value="$(arg planner)"/>
+  </include>
+</launch>
