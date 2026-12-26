@@ -33,7 +33,7 @@ in Gazebo crosses an obstacle corridor in 40.1 s, against 111.1 s for the CHAMP 
 That experiment runs here with the authors' planner, their controller fork, their map and the start and goal of a run they recorded. The A1 walks through the
 corridor in all ten Gazebo runs without falling, at up to 1.55 to 1.78 m/s (paper: 1.68). The travel times are 46.5 to 201 s, median 57 s; the paper
 reports 40.1 s. Only 2 of 10 runs are within 25% of the paper, so the pass criterion written before the first build **fails**. The difference is standing time: the
-planner rejects most of its own smoothed paths and the robot waits. (Later runs on a faster computer: 4 of 5 pass, see "Test of this branch".) While it moves, it needs 40 to 50 s, as in the paper. In one of the ten runs the
+planner rejects most of its own smoothed paths and the robot waits. (Later runs on a faster computer: 6 of 11 pass, see "Test of this branch".) While it moves, it needs 40 to 50 s, as in the paper. In one of the ten runs the
 body would have hit a wall. An older recorded run of the authors took 48.8 s.
 
 The other tables and figures need the real robot (Table II, Fig. 5, Fig. 6). The baseline of Table I is not in the repository and was
@@ -194,8 +194,8 @@ print each criterion, the number of accepted and refused smoothed paths, and the
 
 **Declared before the first run:** the criterion of step 2, unchanged (4 of 5 runs); A = 5 runs with the settings of the replication (Gazebo at 0.3 of real time);
 B = 5 runs at real time; all runs reported, none repeated. Three candidates for the cause of the refused paths, which do not replace A: C1, the reference speeds of the release
-file (1.2 m/s, 1.2 rad/s); C2, the authors' corridor launch file of December 2023 with its own speeds; C3, the accuracy of OSQP. `--cpus=4`, because the load average
-was below 10 before each experiment.
+file (1.2 m/s, 1.2 rad/s); C2, the authors' corridor launch file of December 2023 with its own speeds; C3, the accuracy of OSQP. A, B and C2 had 4 CPUs (load average
+below 10 before the start), C1 had 3 (load average 12.7).
 
 | run | time (s) | mean speed (m/s) | mean yaw rate (rad/s) | max speed | max yaw rate | path (m) | min. distance to a wall (m) | body over a wall | time in motion (s) | smoothed paths accepted / refused | planner loop (Hz) | load average | result |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -216,8 +216,13 @@ was below 10 before each experiment.
 | C1-5 | 48.1 | 0.81 | 0.20 | 1.26 | 1.52 | 38.9 | 0.20 | 0% | 47.4 | 9 / 10 | 10.01 | 3.07 | reached, pass |
 | C2-1 | 238.5 | 0.13 | 0.05 | 1.57 | 0.98 | 30.6 | 0.44 | 0% | 39.8 | 49 / 3244 | 9.81 | 9.01 | timeout, fail |
 | C2-2 | 82.6 | 0.50 | 0.10 | 1.44 | 0.99 | 41.1 | 0.56 | 0% | 60.2 | 36 / 828 | 9.56 | 3.32 | reached, fail |
+| D1 | 45.4 | 0.85 | 0.18 | 1.54 | 1.23 | 38.7 | 0.14 | 2% | 38.8 | 10 / 266 | 9.89 | 11.32 | reached, pass |
+| D2 | 51.9 | 0.74 | 0.17 | 1.55 | 1.28 | 38.5 | 0.17 | 0% | 41.8 | 10 / 427 | 9.95 | 15.73 | reached, fail |
+| D3 | 61.6 | 0.64 | 0.15 | 1.53 | 1.25 | 39.2 | 0.14 | 8% | 40.6 | 12 / 894 | 9.98 | 9.11 | reached, fail |
+| D4 | 44.3 | 0.87 | 0.19 | 1.71 | 1.15 | 38.5 | 0.16 | 0% | 39.5 | 9 / 222 | 9.78 | 7.11 | reached, pass |
+| D5 | 50.9 | 0.75 | 0.18 | 1.64 | 1.10 | 38.4 | 0.24 | 0% | 42.3 | 7 / 288 | 10.00 | 4.39 | reached, fail |
 
-- **A passes: 4 of 5 runs.** Two of them are close to the limit of 50.1 s. The planner ran at 9.8 to 10.0 Hz (in A1, 5.4% of the loops were late, slightly more than the 5% we had allowed). With the ten runs above, 6 of 15 runs at these settings pass.
+- **A passes: 4 of 5 runs.** Two of them are close to the limit of 50.1 s. The planner ran at 9.8 to 10.0 Hz (in A1, 5.4% of the loops were late, slightly more than the 5% we had allowed). The five later runs D with the same settings do not pass as an experiment (2 of 5, see the end).
 - **B fails: 0 of 5.** The planner did not keep its 10 Hz (7.2 to 8.5 Hz). Other jobs were running at that time (load average up to 14.6). So the travel time depends on the computer.
 - **The share of refused paths is the same as in the replication**: 98.1% in A, 97.8% in B, 97.7% there. So the faster computer does not find better paths; it probably only tries again sooner.
 - **C1: 5 of 5 runs pass**, median 47.9 s, although the reference speed is lower. 32% of the smoothed paths are accepted, so the robot waits less. The rule for "explains the
@@ -242,3 +247,14 @@ was below 10 before each experiment.
   the robot at the other end (x = -18), as in C2.
 - **Licences of what the build downloads:** legged_control, OCS2 and osqp-eigen BSD-3-Clause; OSQP and ocs2_robotic_assets Apache-2.0; NLopt LGPL-2.1 (as built by default); matplotlib-cpp MIT;
   pinocchio and hpp-fcl have BSD-type licence files; realsense_ros_gazebo names Apache 2.0 in `package.xml` and has no licence file. agile_navigation itself has no licence file. No file of these projects is copied into this branch.
+
+**Test from a fresh clone of the pushed branch** (3 CPUs, load average 4 to 7; the layers without changes came from the build cache):
+
+- Default command (one run, speeds of the paper): **the robot fell** at 17.3 s, that is, the body dropped below 0.15 m, and the demo ended with `FAIL`. It is the only fall in the 32 runs with this
+  start and goal on the two computers (tables above and this test), and its trajectory was not saved. We do not know the reason. In a few other runs the body dropped to 0.16 or 0.17 m and the robot recovered.
+- `VREF=1.2 WREF=1.2` (one run): goal reached in 48.4 s, 0.79 m/s, max 1.39 m/s, 8 smoothed paths accepted and 19 refused, `PASS`.
+- Kinematic demo (one run): goal reached in 98.0 s, `FAIL` as expected.
+- D: after the fall we declared five more default runs with saved trajectories (rows D1 to D5; load average 4 to 16). No fall, but **only 2 of 5 pass** (44.3 to 61.6 s; two of the three others miss the limits by less than 2 s).
+
+**All runs with the speeds of the paper and Gazebo at 0.3 of real time:** 8 of 21 pass (first computer 2 of 10; second computer 6 of 11: A, the default run and D). With the
+speeds of the release file 6 of 6 pass.
