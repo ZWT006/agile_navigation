@@ -1,0 +1,52 @@
+# Gazebo simulation of the README: Unitree A1, the authors' legged_control fork (branch `tracking`, NMPC + WBC on OCS2)
+# and the planner of this repository, on the corridor map of Table I. CPU only, no display.
+#
+#   docker build --target planner -t agile_navigation:planner .
+#   docker build -f docker/Dockerfile.gazebo -t agile_navigation:gazebo .      (12 to 40 min)
+#   docker run --rm agile_navigation:gazebo                                    (one run, 5 to 15 min)
+#
+# Options (-e): RUNS=1  RTF=0.3 (Gazebo real-time factor)  VREF  WREF  START="17.73 0.06 -90"  GOAL="-17.61 0.10 173"  OUT_DIR=/out
+ARG BASE=agile_navigation:planner
+FROM ${BASE}
+USER root
+RUN apt-get update && apt-get install -y -o Acquire::Retries=5 --no-install-recommends \
+      libassimp-dev libboost-all-dev libglpk-dev libgmp-dev libmpfr-dev liboctomap-dev liburdfdom-dev \
+      ros-noetic-cmake-modules ros-noetic-controller-interface ros-noetic-controller-manager ros-noetic-gazebo-dev \
+      ros-noetic-gazebo-plugins ros-noetic-gazebo-ros ros-noetic-gazebo-ros-control ros-noetic-hardware-interface \
+      ros-noetic-interactive-markers ros-noetic-joint-state-controller ros-noetic-kdl-parser ros-noetic-realtime-tools \
+      ros-noetic-robot-state-publisher ros-noetic-tf2-geometry-msgs ros-noetic-tf2-ros ros-noetic-urdf ros-noetic-xacro \
+ && rm -rf /var/lib/apt/lists/*
+
+# OCS2 main at the time of the paper (2023-10-02) and the forks its manual asks for. Same optimisation as the
+# RelWithDebInfo of the README, without the debug symbols (several GB).
+ARG JOBS=2
+ENV CXX_OPT="-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG"
+RUN mkdir -p /pinocchio_ws/src && cd /pinocchio_ws/src \
+ && for r in "pinocchio b86197e04265892c32966736000a01ee4862a060" "hpp-fcl 8be41cba990eaef717bd4d2b4a7bb05c8ae66ccd"; do \
+      set -- $r; git clone -q https://github.com/leggedrobotics/$1.git; git -C $1 checkout -q $2; git -C $1 submodule -q update --init --recursive; done \
+ && rm -rf */.git && cd /pinocchio_ws && source /opt/ros/noetic/setup.bash && catkin init \
+ && catkin config --extend /opt/ros/noetic --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo "$CXX_OPT" -DBUILD_PYTHON_INTERFACE=OFF -DBUILD_TESTING=OFF \
+ && catkin build -j${JOBS} -p1 --no-status pinocchio && rm -rf build logs
+RUN mkdir -p /ocs2_ws/src && cd /ocs2_ws/src \
+ && git clone -q https://github.com/leggedrobotics/ocs2.git && git -C ocs2 checkout -q 164c26b46bed5d24cd03d90588db8980d03a4951 \
+ && git clone -q https://github.com/leggedrobotics/ocs2_robotic_assets.git && git -C ocs2_robotic_assets checkout -q b126d00d55f1e67905c3c1516995466df6873c5c \
+ && rm -rf */.git && cd /ocs2_ws && source /pinocchio_ws/devel/setup.bash && catkin init \
+ && catkin config --extend /pinocchio_ws/devel --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo "$CXX_OPT" \
+ && catkin build -j${JOBS} -p1 --no-status ocs2_legged_robot_ros ocs2_self_collision_visualization && rm -rf build logs
+
+RUN mkdir -p /legged_ws/src && cd /legged_ws/src \
+ && git clone -q -b tracking https://github.com/ZWT006/legged_control.git && git -C legged_control checkout -q 4d0ec9525fc957baa039124cc2db7bd130808f38 \
+ # robot.xacro still includes devices.xacro, which the last-but-one commit deleted: restore it from the commit before \
+ && git -C legged_control show 6e9cb09^:legged_examples/legged_unitree/legged_unitree_description/urdf/common/devices.xacro \
+      > /tmp/devices.xacro && mv /tmp/devices.xacro legged_control/legged_examples/legged_unitree/legged_unitree_description/urdf/common/ \
+ && git clone -q https://github.com/nilseuropa/realsense_ros_gazebo.git && git -C realsense_ros_gazebo checkout -q f3656354c737f421a8fad91bd26b5a7cbb8ddb80 && rm -rf */.git \
+ && cd /legged_ws && source /ocs2_ws/devel/setup.bash && catkin init && catkin config --extend /ocs2_ws/devel \
+      --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo "$CXX_OPT" \
+ # legged_controllers includes a message header of legged_hw without declaring the dependency: build legged_hw first \
+ && catkin build -j${JOBS} -p1 --no-status legged_hw \
+ && CPLUS_INCLUDE_PATH=/legged_ws/devel/include \
+    catkin build -j${JOBS} -p1 --no-status legged_controllers legged_unitree_description legged_gazebo
+RUN chmod -R a+rX /pinocchio_ws /ocs2_ws /legged_ws
+COPY docker /ws/src/agile_navigation/docker
+USER demo
+CMD ["bash", "/ws/src/agile_navigation/docker/run_gazebo.sh"]
